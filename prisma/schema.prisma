@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Privacy {
+  public
+  private
+  anonymous_public
+  followers_only
+}
+
+enum ReactionType {
+  water
+  sunshine
+}
+
+model User {
+  id          String         @id
+  email       String         @unique
+  name        String
+  handle      String         @unique
+  bio         String         @default("")
+  avatarColor String         @default("#7ba768")
+  isAdmin     Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  posts       Post[]
+  comments    Comment[]
+  reactions   Reaction[]
+  settings    UserSettings?
+  streak      Streak?
+  following   Follow[]       @relation("following")
+  followers   Follow[]       @relation("followers")
+}
+
+model Follow {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+}
+
+model FlowerType {
+  id     String @id
+  name   String
+  asset  String
+  color  String
+  accent String
+  posts  Post[]
+}
+
+model Post {
+  id                 String       @id
+  authorId           String
+  body               String
+  category           String
+  flowerTypeId       String
+  privacy            Privacy
+  locationTag        String?
+  isFirstFieldAnchor Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+  author             User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  flowerType         FlowerType   @relation(fields: [flowerTypeId], references: [id])
+  comments           Comment[]
+  reactions          Reaction[]
+
+  @@index([authorId, createdAt])
+  @@index([privacy, createdAt])
+}
+
+model Comment {
+  id        String   @id
+  postId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model Reaction {
+  userId    String
+  postId    String
+  type      ReactionType
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+}
+
+model Prompt {
+  id     String  @id
+  text   String
+  active Boolean @default(true)
+}
+
+model Streak {
+  userId            String  @id
+  currentCount      Int     @default(0)
+  lastQualifiedDate String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSettings {
+  userId         String  @id
+  defaultPrivacy Privacy @default(public)
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ModerationLog {
+  id        String   @id
+  userId    String
+  body      String
+  reason    String
+  createdAt DateTime @default(now())
+}
